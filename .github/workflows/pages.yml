@@ -29,6 +29,7 @@ jobs:
           git -C source archive "$GITHUB_SHA" site | tar -xf -
           test -s site/index.html
           test -s site/styles.css
+          test -s site/playground.js
           if [ -n "$(find site -type l -print -quit)" ]; then
             echo 'GitHub Pages assets must be regular files.' >&2
             exit 1

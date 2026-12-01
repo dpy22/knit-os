@@ -1,51 +1,41 @@
 # KnitOS 构想与产品设计记录
 
-> KnitOS 是面向人机协作的用户态概念型 AI 操作系统。本文记录项目背景、核心设计、生态定位和开源发布计划。
+KnitOS 是面向人机协作的用户态概念型 AI 操作系统。项目从本地任务原型起步，长期目标是交付可独立启动的 Linux 系统。各阶段的交付范围见 [完整 OS 路线图](./OS_ROADMAP_PLAN.md)。
 
 ## 1. 为什么做 KnitOS？
 
-以整理一批实验记录为例。选资料、交给 Agent、核对输出、修改判断和恢复进度是同一件工作。KnitOS 把这些状态保存在同一项可继续的任务里。
+整理一批实验记录时，核查指标和改进清洗脚本可以同时进行。核对结论需要回到原文，用户更正统计口径后，只需要重新计算依赖该口径的条目。脚本经过审阅再合并，发现问题时可以恢复合并前的文件。KnitOS 希望把目标、工作范围、证据、人工修订和恢复点保存在同一个工作现场。
 
-1. **资料范围**。任务保存明确选中的来源。需要检查引用、跨目录资料或分组时，可以打开关系图。
-2. **共享成果**。Agent 交回带出处的草稿，用户在草稿上改动，再把修订交还下一次执行。
-3. **运行控制**。任务保留运行状态和检查点，支持暂停、恢复、停止和分叉。执行权限在任务中查看和确认。
+Week 1–2 原型已经支持导入资料、从关系图定位来源、委托可恢复的比较任务，以及逐行核对和修订草稿。当前用户手动选取摘录，内核串行执行任务。[OS Playground](https://dpy22.github.io/knit-os/#playground) 用合成项目在浏览器中模拟后续流程，供访客体验并行调度、证据审阅和安全合并。
 
----
+## 2. 目标运行时的六个对象
 
-## 2. 核心 OS 原语映射
+| 对象 | 用户如何使用 |
+| :--- | :--- |
+| **`Realm`（授权域）** | 选择本机项目目录，设置禁读路径、可用模型及数据出境策略。 |
+| **`Goal`（持久目标）** | 委托工作，保存范围、预算、检查点及分叉关系。多个目标可独立并行。 |
+| **`Overlay`（推测工作区）** | 每个 Goal 在各自的写时复制视图中工作。用户可以在同一工作区直接介入，审阅后合并、丢弃或分叉。 |
+| **`Artifact`（活成果）** | 在比较表、报告或 Diff 中直接改动。人工修改作为 `human_delta` 进入因果链，局部重跑只更新受影响的下游。 |
+| **`ProvenanceEvent`（因果事件）** | 从结论回到对应的文件版本、原文行或执行记录。关系图由内核捕获的因果账本投影生成。 |
+| **`EffectReceipt`（副作用回执）** | 查看数据发往何处、哪些策略生效、用户作了什么决定。文件合并的回执可指向回滚快照。 |
 
-| 传统 OS 概念 | KnitOS 对应原语 | 设计说明 |
-| :--- | :--- | :--- |
-| **桌面（Desktop）** | **任务列表、搜索和 Library** | 任务列表显示正在运行、等待决定和可审阅的工作。关系图按需打开。 |
-| **文件系统（FS）** | **图谱语义文件系统（Graph VFS）** | 文件、网页、笔记、代码、Agent 产物皆为节点；**超边（Hyperedge）** 表达“同一任务/项目上下文涉及的多个实体集合”。 |
-| **进程（Process）** | **持久任务与 Agent 尝试** | 任务保存目标与当前成果，Agent 尝试记录运行态和使用量。内核支持暂停、恢复、停止和分叉。 |
-| **虚拟内存（Virtual Memory）** | **虚拟上下文分页（Context Paging）** | 将 LLM 有限的 Context Window 视为 RAM，基于图谱邻域与语义相关性自动将子图换入/换出上下文。 |
-| **系统调用（Syscall）** | **统一工具总线（MCP Bus）** | 通过 [Model Context Protocol (MCP)](https://github.com/modelcontextprotocol/modelcontextprotocol) 接入本地与外部工具，告别脆弱的 GUI 模拟点击。 |
-| **权限与文件系统快照** | **能力守卫与时间旅行回滚** | 声明式最小权限策略（Capability-based）+ 操作级快照，支持一键撤销 Agent 的连续操作。 |
-| **应用程序（Apps）** | **生成式 UI（Generative UI）** | 根据当前任务生成对比表、表单或审阅卡片，供用户检查和继续编辑。 |
+规划中的外壳提供两种入口。用户通过 Goal Inbox、命令栏和审阅卡片来委托和决策，也能让终端、编辑器或浏览器进入同一个 Goal Overlay，直接操作当前工作内容。
 
----
+## 3. 使用流畅性与权限
 
-## 3. 生态定位与参考项目
+计划中的三环守卫以 Realm 策略为基础。Ring 0 的本地计算在授权工作区内运行。Ring 1 的策略内出境先经过本地 DLP 检查，并记录回执。超出策略的出境和主目录合并由用户确认。Ring 2 的外部写入等不可逆动作必须等待逐次批准。凭据、私密工作区内容和本机路径遵循本地优先原则，公开示例使用合成资料。
 
-KnitOS 要验证的是，跨工具的工作能否以同一项任务交接。用户可以从证据回到原文，接管草稿，再交还执行。以下项目提供了内核层和工具层的参考。
+## 4. 交付顺序
 
-- **Agent 调度内核**：[AIOS (Rutgers)](https://github.com/agiresearch/AIOS)（[论文](https://arxiv.org/html/2403.16971v4)）率先系统化研究 LLM Agent 调度与上下文切换；[OpenFang](https://github.com/rightnow-ai/openfang) 探索了 Rust 编写的高性能 Agent OS 运行时。
-- **虚拟上下文记忆**：[Letta (原 MemGPT)](https://github.com/letta-ai/letta) 开创了类 OS 虚拟内存的上下文管理思路并演进出 [Context Repositories](https://www.letta.com/blog/context-repositories/)；[vMem](https://github.com/soolaugust/vMem) 尝试直接用分页/淘汰原语管理共享记忆。
-- **标准工具协议与沙箱**：[Model Context Protocol (MCP)](https://github.com/modelcontextprotocol/modelcontextprotocol) 成为事实上的工具总线标准；[E2B](https://github.com/e2b-dev/e2b) 提供隔离的 Agent 云端沙箱运行时。
-- **自然语言交互**：[Open Interpreter](https://github.com/openinterpreter/openinterpreter) / [01](https://github.com/openinterpreter/01) 探索了以自然语言/语音作为计算机主入口。
+| 交付范围 | 产品能力 |
+| :--- | :--- |
+| **Track 0 · GitHub Pages** | 用一个合成 Realm 演示两个独立 Overlay、逐行溯源、局部重跑、效果审批和回滚。页面在当前标签页运行。 |
+| **Stage 1 · macOS/Linux 用户态运行时** | 挂载真实目录，处理科研、文档、代码和脚本。引入并发 Goal、可审阅合并、统一工具总线和本地模型路由。 |
+| **Stage 2 · Linux 原生运行时** | 保留 TypeScript 控制面，接入 Rust 隔离执行器与强制出境代理，提供可安装的 `knitosd`。 |
+| **Stage 3 · 可启动的 Linux 发行版** | 提供不可变系统基底、原子升级回滚和可进入 Goal 工作区的 Wayland 桌面会话。 |
 
----
+## 5. 生态定位与参考项目
 
-## 4. GitHub 开源传播与 Star 增长策略
-
-为了让 KnitOS 在 GitHub / Hacker News / X / Reddit 上快速获得关注和 Star，产品和工程设计从第一天起围绕以下 3 点展开：
-
-1. **20 秒无剪辑首屏 Demo（核心传播素材）**
-   - 场景 1：**比较本地资料**。选中文本记录，输入想比较的事项。点开对比表中的出处，修订意见，再展示任务暂停后的恢复。
-   - 场景 2：**代码库探索与安全修改** — 指向一个本地目录，Agent 进程并行分析模块依赖并在画布上连线，提出修改方案前触发权限守卫弹窗，改完不满意可点击“时间旅行”一键回滚。
-   - 场景 3：**分叉对比（Fork）**。基于同一批保存的资料，对照不同目标或不同模型的草稿。
-2. **零门槛 30 秒体验（Built-in Demo Mode）**
-   - 运行 `pnpm dev` 即可打开用合成资料在本地执行的样例。需要模型推理时可按任务授权 OpenAI。
-3. **清晰的可扩展接口吸引共建**
-   - 将 **Generative UI 组件模板**、**MCP 工具插件**、**图布局/检索算法** 解耦为独立目录，并在 GitHub Issues 中提前整理 `good first issue` 列表。
+- Agent 调度与内核运行时参考 [AIOS](https://github.com/agiresearch/AIOS) 和 [OpenFang](https://github.com/rightnow-ai/openfang)。
+- 长期任务上下文参考 [Letta](https://github.com/letta-ai/letta) 和 [vMem](https://github.com/soolaugust/vMem)。
+- 工具互操作与隔离参考 [Model Context Protocol](https://github.com/modelcontextprotocol/modelcontextprotocol) 和 [E2B](https://github.com/e2b-dev/e2b)。

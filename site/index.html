@@ -3,13 +3,14 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="KnitOS is a user-space concept operating system for delegating, reviewing, and resuming AI work.">
+    <meta name="description" content="Try KnitOS, a user-space AI operating system for delegated work. Run two goals, trace their evidence, and safely merge or roll back changes in a synthetic workspace.">
     <meta name="referrer" content="no-referrer">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
     <meta name="theme-color" content="#f6f2e9">
     <title>KnitOS — A user-space AI operating system</title>
     <link rel="icon" href="./assets/favicon.png" type="image/png">
     <link rel="stylesheet" href="./styles.css">
+    <script src="./playground.js" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main-content">Skip to content</a>
@@ -20,6 +21,7 @@
           <span>KnitOS</span>
         </a>
         <nav class="site-nav" aria-label="Main navigation">
+          <a href="#playground">Playground</a>
           <a href="#architecture">Architecture</a>
           <a href="#roadmap">Roadmap</a>
           <a class="source-link" href="https://github.com/dpy22/knit-os">GitHub</a>
@@ -29,54 +31,148 @@
 
     <main id="main-content" tabindex="-1">
       <section class="container hero" aria-labelledby="intro-title">
-        <div class="hero-copy">
-          <h1 id="intro-title">A user-space AI operating system<span>.</span></h1>
-          <p class="hero-description">Give KnitOS a goal and selected sources. Review cited evidence, correct the draft, or return to a saved checkpoint and continue.</p>
-          <a class="primary-link" href="#architecture">Explore the architecture</a>
+        <h1 id="intro-title">A user-space AI operating system<span>.</span></h1>
+        <p class="hero-description">Give agents a goal inside an authorized workspace. Trace their results to the source and decide which changes to keep.</p>
+      </section>
+
+      <section id="playground" class="container playground" aria-labelledby="playground-title">
+        <header class="pg-toolbar">
+          <div>
+            <h2 id="playground-title">OS Playground</h2>
+            <p>Synthetic workspace · Runs in this tab</p>
+          </div>
+          <div class="pg-toolbar-actions">
+            <button type="button" class="pg-button pg-run" id="pg-run" disabled>Run both goals</button>
+            <button type="button" class="pg-button pg-reset" id="pg-reset" disabled>Reset</button>
+          </div>
+        </header>
+        <noscript><p class="pg-noscript">Enable JavaScript to run the Playground in this browser.</p></noscript>
+
+        <div class="pg-shell">
+          <aside class="pg-realm" aria-labelledby="pg-realm-title">
+            <div class="pg-pane-heading">
+              <h3 id="pg-realm-title">Realm</h3>
+              <span id="pg-main-revision" class="pg-revision">Main · r0</span>
+            </div>
+            <nav aria-label="Virtual Realm files">
+              <p class="pg-root">field-notes/</p>
+              <div id="pg-files"></div>
+            </nav>
+            <div class="pg-effects">
+              <h4>Effect guard</h4>
+              <dl>
+                <div><dt>Ring 0</dt><dd>Local steps</dd></div>
+                <div><dt>Ring 1</dt><dd>Policy and DLP</dd></div>
+                <div><dt>Ring 2</dt><dd>Approval for sending</dd></div>
+              </dl>
+              <button type="button" class="pg-button" id="pg-send" aria-haspopup="dialog" disabled>Simulate external send</button>
+            </div>
+          </aside>
+
+          <section class="pg-goals" aria-labelledby="pg-goals-title">
+            <div class="pg-pane-heading">
+              <h3 id="pg-goals-title" tabindex="-1">Goals</h3>
+              <span id="pg-run-status" class="pg-caption">Two isolated Overlays</span>
+            </div>
+            <div class="pg-goal-options" role="group" aria-label="Select a Goal">
+              <button type="button" class="pg-goal" data-goal="metrics" aria-pressed="true" aria-controls="pg-metrics" disabled>
+                <span class="pg-goal-meta"><span>Overlay A</span><span class="pg-goal-status">Ready to run</span></span>
+                <span class="pg-goal-name">Investigate metric anomalies</span>
+              </button>
+              <button type="button" class="pg-goal" data-goal="script" aria-pressed="false" aria-controls="pg-script" disabled>
+                <span class="pg-goal-meta"><span>Overlay B</span><span class="pg-goal-status">Ready to run</span></span>
+                <span class="pg-goal-name">Refactor the cleaning script</span>
+              </button>
+            </div>
+            <div class="pg-artifact">
+              <p id="pg-run-note" class="pg-run-note">Run both goals to audit two experiment logs and simplify the script in separate copy-on-write Overlays.</p>
+              <article id="pg-metrics" aria-labelledby="pg-report-title" hidden>
+                <h4 id="pg-report-title">Accuracy report</h4>
+                <p class="pg-caption">Select a result to trace its evidence.</p>
+                <table class="pg-metrics">
+                  <caption class="visually-hidden">Accuracy findings and their source evidence</caption>
+                  <thead><tr><th scope="col">Finding</th><th scope="col">Result</th></tr></thead>
+                  <tbody id="pg-findings"></tbody>
+                </table>
+                <form id="pg-criteria" class="pg-criteria">
+                  <div>
+                    <label for="pg-threshold">Minimum accuracy gain (pp)</label>
+                    <input id="pg-threshold" name="threshold" type="number" min="0" max="100" step="1" value="4" required>
+                  </div>
+                  <button type="submit" class="pg-button pg-action" id="pg-rerun" disabled>Surgical re-run</button>
+                </form>
+                <p class="pg-rerun-status" id="pg-rerun-status"></p>
+              </article>
+              <article id="pg-script" aria-labelledby="pg-diff-title" hidden>
+                <h4 id="pg-diff-title">Cleaning script diff</h4>
+                <p class="pg-caption">One pass over the rows. Missing values are skipped and zero is preserved.</p>
+                <ul class="pg-diff" id="pg-diff" aria-label="Interactive cleaning script diff"></ul>
+              </article>
+            </div>
+            <div class="pg-changes">
+              <div class="pg-change-actions">
+                <button type="button" class="pg-button pg-action" id="pg-commit" disabled>Commit overlay</button>
+                <button type="button" class="pg-button" id="pg-rollback" disabled>Rollback last commit</button>
+              </div>
+              <p id="pg-change-status" class="pg-caption">Main changes only after you commit an Overlay.</p>
+            </div>
+          </section>
+
+          <aside class="pg-inspector" aria-labelledby="pg-inspector-title">
+            <div class="pg-pane-heading">
+              <h3 id="pg-inspector-title" tabindex="-1">Inspector</h3>
+              <button type="button" class="pg-back" id="pg-back" hidden>Back to workspace</button>
+            </div>
+            <div class="pg-view-options" role="group" aria-label="Inspector panel">
+              <button type="button" id="pg-provenance-button" aria-controls="pg-provenance" aria-pressed="true" disabled>Provenance</button>
+              <button type="button" id="pg-receipts-button" aria-controls="pg-receipts" aria-pressed="false" disabled>Effect receipts <span id="pg-receipt-count" class="pg-receipt-count">0</span></button>
+            </div>
+            <div id="pg-provenance">
+              <div id="pg-source"></div>
+              <div id="pg-trace" hidden>
+                <div class="pg-trace-heading">
+                  <h4 id="pg-trace-title">Causal trace</h4>
+                  <div class="pg-trace-options" role="group" aria-label="Provenance view">
+                    <button type="button" id="pg-chain-button" aria-controls="pg-trace-content" aria-pressed="true">Chain</button>
+                    <button type="button" id="pg-graph-button" aria-controls="pg-trace-content" aria-pressed="false">Graph</button>
+                  </div>
+                </div>
+                <div id="pg-trace-content" aria-labelledby="pg-trace-title"></div>
+              </div>
+            </div>
+            <div id="pg-receipts" hidden></div>
+          </aside>
         </div>
 
-        <figure class="system-figure">
-          <figcaption>Planned system architecture</figcaption>
-          <p class="visually-hidden">The task workspace sends user goals to the agent kernel. The kernel manages execution and source context. The planned architecture also includes generated interfaces, MCP tools, and snapshots.</p>
-          <div class="system-map" aria-hidden="true">
-            <div class="node canvas">Task workspace</div>
-            <div class="wire vertical canvas-wire"></div>
-            <div class="node graph">Graph VFS</div>
-            <div class="wire two-way graph-wire"></div>
-            <div class="node kernel">Agent kernel</div>
-            <div class="wire tools-wire"></div>
-            <div class="node tools">MCP tool bus</div>
-            <div class="wire vertical ui-wire"></div>
-            <div class="wire vertical snapshot-wire"></div>
-            <div class="node generated-ui">Generative UI</div>
-            <div class="node snapshots">Snapshots</div>
+        <p id="pg-announcement" class="visually-hidden" role="status"></p>
+
+        <dialog id="pg-approval" class="pg-approval" aria-labelledby="pg-approval-title" aria-describedby="pg-approval-note">
+          <h3 id="pg-approval-title">Approve a simulated send?</h3>
+          <p id="pg-approval-note">Ring 2 waits for your decision. This demo keeps the payload in this tab.</p>
+          <dl>
+            <div><dt>Recipient</dt><dd><code id="pg-recipient"></code></dd></div>
+            <div><dt>Payload</dt><dd><pre id="pg-payload"></pre></dd></div>
+          </dl>
+          <div class="pg-approval-actions">
+            <button type="button" class="pg-button" id="pg-deny" autofocus>Deny</button>
+            <button type="button" class="pg-button pg-action" id="pg-approve">Approve simulation</button>
           </div>
-        </figure>
+        </dialog>
       </section>
 
       <section id="architecture" class="container split-section" aria-labelledby="architecture-title">
         <div class="section-intro">
           <h2 id="architecture-title">System primitives</h2>
-          <p>A task keeps its goal, selected sources, and draft. Pause the work and resume from a saved checkpoint, with separate records for each agent attempt.</p>
+          <p>The planned runtime gives each goal a scoped view of a project, with a trace from results to their inputs and a record of effects on the workspace.</p>
           <a class="text-link" href="https://github.com/dpy22/knit-os/blob/main/docs/ARCHITECTURE.md">Technical architecture <span lang="zh">（中文）</span></a>
         </div>
         <dl class="primitive-list">
-          <div>
-            <dt>Graph workspace</dt>
-            <dd>Open a relationship view when you need to trace the sources and relationships behind a task.</dd>
-          </div>
-          <div>
-            <dt>Agent processes</dt>
-            <dd>See progress and token usage. Pause, resume, fork, or stop work from the task.</dd>
-          </div>
-          <div>
-            <dt>Generative interfaces</dt>
-            <dd>The roadmap adds task-specific comparison tables, checklists, and editors.</dd>
-          </div>
-          <div>
-            <dt>Tools and snapshots</dt>
-            <dd>Planned work connects MCP tools, adds review for sensitive actions, and restores recorded changes to the workspace.</dd>
-          </div>
+          <div><dt>Realm</dt><dd>A user-authorized project directory with a policy for tools and data access.</dd></div>
+          <div><dt>Goal</dt><dd>A durable unit of work with constraints, checkpoints, and a history of attempts.</dd></div>
+          <div><dt>Overlay</dt><dd>An isolated copy-on-write view. Review staged changes before they reach the main directory.</dd></div>
+          <div><dt>Artifact</dt><dd>An editable report, comparison, or diff. A human edit can trigger a targeted re-run.</dd></div>
+          <div><dt>Provenance event</dt><dd>A recorded read, write, or calculation that lets you trace results back to source lines.</dd></div>
+          <div><dt>Effect receipt</dt><dd>A record of the destination, the policy decision, and a rollback reference when available.</dd></div>
         </dl>
       </section>
 
@@ -87,21 +183,24 @@
             <p>Workspace data stays on the device by default.</p>
           </div>
           <ul class="privacy-rules">
-            <li><strong>OpenAI requests</strong> require approval of the model and the exact text it will receive.</li>
-            <li><strong>Planned tool access</strong> is scoped to the task and requires approval to write managed files.</li>
-            <li><strong>Public demos</strong> use synthetic data.</li>
+            <li><strong>Local workspace.</strong> The optional OpenAI provider asks you to approve the destination and exact input for each request.</li>
+            <li><strong>Public Playground.</strong> Files, processing, approvals, and changes are simulated in browser memory using synthetic data.</li>
+            <li><strong>Planned runtime.</strong> Ring 0 handles local work, Ring 1 checks policy and data before egress, and Ring 2 waits for approval of external writes.</li>
           </ul>
         </section>
       </div>
 
       <section id="roadmap" class="container split-section roadmap" aria-labelledby="roadmap-title">
         <div class="section-intro">
-          <h2 id="roadmap-title">What’s planned for v0.1</h2>
+          <h2 id="roadmap-title">From prototype to operating system</h2>
+          <p>Week 1–2 delivered a local graph library and resumable source comparisons. Track 0 brings the runtime concepts to the browser Playground.</p>
+          <a class="text-link" href="https://github.com/dpy22/knit-os/blob/main/docs/OS_ROADMAP_PLAN.md">Full OS roadmap <span lang="zh">（中文）</span></a>
         </div>
-        <div>
-          <p>The current workspace supports local file comparisons, evidence review, and resumable tasks. The sample runs locally without an API key. The v0.1 roadmap expands the tools and interfaces available to tasks.</p>
-          <a class="text-link" href="https://github.com/dpy22/knit-os/blob/main/docs/MVP_ROADMAP.md">v0.1 implementation plan <span lang="zh">（中文）</span></a>
-        </div>
+        <dl class="primitive-list">
+          <div><dt>Stage 1 · Planned</dt><dd>A macOS and Linux user-space runtime with real directories, parallel Goals, and reviewable changes.</dd></div>
+          <div><dt>Stage 2 · Planned</dt><dd>A Linux-native Rust sandbox and controlled network egress, distributed with knitosd.</dd></div>
+          <div><dt>Stage 3 · Planned</dt><dd>A bootable immutable Linux distribution with a Wayland Goal desktop.</dd></div>
+        </dl>
       </section>
     </main>
 

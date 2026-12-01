@@ -2,11 +2,29 @@
 
 > **A user-space AI operating system for delegated work.**
 
-KnitOS is a concept operating system for human–AI collaboration. A saved task holds a goal, selected sources, execution checkpoints, and a draft that you can inspect and correct. The task list shows which work is running, paused, or ready for you. Relationship views are available from the task and from the library.
+KnitOS is a concept operating system for human–AI collaboration. Give an agent a goal, trace its output to evidence, and decide which changes to keep. The long-term design gives each goal its own isolated view of a user-authorized project directory.
 
-**Project status.** Week 2 adds resumable source comparisons, a local sample, and an optional OpenAI provider. The library supports the Week 1 file canvas, search, and groups.
+[Open the OS Playground on GitHub Pages](https://dpy22.github.io/knit-os/#playground). Run two goals over synthetic experiment logs and a cleaning script, inspect evidence, edit the review threshold, and commit or roll back changes in a virtual directory. The simulation runs in one browser tab with zero installation, API keys, or external service requests.
 
-[Explore the project website](https://dpy22.github.io/knit-os/).
+**Project status.** The Week 1–2 local workspace ships a graph library, a single-slot scheduler, resumable source comparisons, and optional request-by-request OpenAI approval. The Pages demo simulates the planned Realm, parallel Goals, Overlays, provenance, and effect guard. The real directory runtime, Linux sandbox, and bootable distribution are planned.
+
+## Preview the Playground locally
+
+Serve the static site from the repository root, then open [the local Playground](http://127.0.0.1:4174/#playground).
+
+```sh
+python3 -m http.server 4174 --bind 127.0.0.1 --directory site
+```
+
+With the server running, the Playwright acceptance check exercises the full interaction at 1280 px and 375 px and checks browser errors, CSP, and network requests. Run it from the repository root in another terminal.
+
+```sh
+pw() { npx --yes --package=@playwright/cli@0.1.25 playwright-cli -s=knitos-playground "$@"; }
+pw install-browser chromium
+pw open http://127.0.0.1:4174/ --browser=chromium
+pw run-code --filename=tests/playground.pw.js
+pw close
+```
 
 ## Run the local workspace
 
@@ -25,7 +43,7 @@ For optional model execution, set `KNITOS_OPENAI_API_KEY` in the daemon’s envi
 
 Run `pnpm test` for graph, task, and HTTP tests. To run the production build locally, use `pnpm build` and `pnpm start`, then open [the local workspace](http://127.0.0.1:4317/).
 
-## System design
+## Current system design
 
 Tasks and their source excerpts outlive individual agent attempts. The local service reads the selected excerpts from Graph VFS and saves the task and its checkpoints in SQLite. The kernel checks the source citations before opening a draft. Users can review and revise that draft directly.
 
@@ -50,27 +68,28 @@ knit-os/
 │   ├── mcp-bus/          # Design notes for the MCP tool router and permission guard
 │   ├── gen-ui/           # Design notes for declarative generative UI
 │   └── snapshot/         # Design notes for workspace snapshots and rollback
+├── site/                  # Static GitHub Pages site and synthetic OS Playground
+├── tests/                 # Playwright acceptance checks for the Playground
 └── docs/
-    ├── VISION_AND_IDEAS.md  # Full product vision, landscape analysis & positioning (ZH)
-    ├── ARCHITECTURE.md      # Technical architecture, schemas & stack choices
-    └── MVP_ROADMAP.md       # 4-week v0.1 MVP implementation plan
+    ├── VISION_AND_IDEAS.md  # Product rationale and concepts (ZH)
+    ├── ARCHITECTURE.md      # Current data path and target architecture (ZH)
+    ├── MVP_ROADMAP.md       # Week 1–2 baseline and the Stage 1 milestones (ZH)
+    └── OS_ROADMAP_PLAN.md   # Track 0 and the three runtime stages (ZH)
 ```
 
 ## Security and Privacy
 
-The workspace database stays local by default. OpenAI receives only the task inputs shown in the request preview after the user authorizes that request. Public examples use synthetic data. The roadmap extends task-scoped authorization to external tools and managed file writes.
+The local workspace database stays on the device by default. OpenAI receives only the task inputs shown in the request preview after the user authorizes that request. The Playground uses synthetic files held in browser memory. Its model calls, external sends, and file changes are simulations. The planned runtime adds Realm-level policy, local data loss prevention (DLP), and structured receipts for effects.
 
 ## Roadmap
 
-- [x] **Phase 0 — Concept & Architecture**: Define OS primitives, graph/hypergraph data model, and monorepo skeleton.
-- [ ] **Phase 1 — v0.1 MVP (Interactive Concept OS)**:
-  - [x] Local graph canvas with file import, node relationships, hyperedges, and search
-  - [x] Task desk, keyboard composer, durable agent attempts, and OpenAI approval
-  - [x] Basic Graph VFS backed by local SQLite
-  - [ ] Generative UI card rendering for task workflows
-  - [x] Local sample comparison with reviewable evidence and zero API keys
-- [ ] **Phase 2 — v0.2 Real Tools & Safety**: Full MCP server integration, capability permission prompts, and action rollback.
-- [ ] **Phase 3 — v0.3 Multi-Agent & Local Models**: Hybrid local (Ollama/vLLM) + cloud model routing, process `fork`/`merge`, and trace replay.
+- [x] **Week 1–2 baseline** — local graph library and resumable tasks with evidence review.
+- [x] **Track 0** — synchronized architecture docs and a zero-install OS Playground.
+- [ ] **Stage 1** — macOS and Linux user-space runtime with directory mounting, isolated Overlays, concurrent Goals, editable Artifacts, and an effect guard.
+- [ ] **Stage 2** — Linux-native isolation with Rust `knitos-sandbox`, controlled network egress, and installable `knitosd` packages.
+- [ ] **Stage 3** — bootable immutable Linux distribution with a Wayland Goal desktop.
+
+See the [complete OS roadmap](./docs/OS_ROADMAP_PLAN.md), [technical architecture](./docs/ARCHITECTURE.md), and [MVP roadmap](./docs/MVP_ROADMAP.md).
 
 ## Inspiration & Related Work
 

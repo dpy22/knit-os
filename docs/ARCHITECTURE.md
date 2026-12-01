@@ -1,116 +1,50 @@
-# KnitOS 技术架构设计
+# KnitOS 技术架构
 
-## 1. 总体分层架构
+本文记录 Week 1–2 已交付的数据路径、Track 0 浏览器模拟和规划中的运行时。里程碑、对象类型草案与验收指标见 [完整 OS 路线图](./OS_ROADMAP_PLAN.md)。
 
-KnitOS 采用 **TypeScript Monorepo（pnpm workspaces）**，通过浏览器和设备上的本地 Node 服务交付。下面的分层记录目标设计，各周的数据路径记录已交付的能力。
+## 1. 当前本地原型（Week 1–2）
 
-1. **`apps/desktop`（任务与资料库）**
-   - 基于 React 19 + Vite + Tailwind CSS + React Flow（或自研 Canvas/WebGL 混合层）。
-   - 默认进入任务列表，通过搜索和全局命令栏找回或创建任务。在任务中查看草稿、来源、进度和运行记录。Library 为文件图谱提供单独入口。
-2. **`packages/kernel`（Agent 调度内核）**
-   - 负责将用户自然语言意图解析为结构化任务图（Task DAG），分配并调度一个或多个 `AgentProcess`。
-   - 管理进程状态机（`pending` -> `running` -> `waiting_approval` -> `paused` -> `completed` / `failed`）与 `fork` / `kill` / `checkpoint` 原语。
-   - 抽象统一的 LLM Provider 接口，支持云端模型（OpenAI / Anthropic / Gemini）与本地模型（Ollama / vLLM）动态路由。
-3. **`packages/graph-vfs`（图谱与超图语义文件系统）**
-   - 底层使用本地 SQLite（WAL 模式，零外部数据库依赖，方便一键启动）存储图节点、有向边、**超边（Hyperedge）** 及轻量向量/全文索引（FTS5）。
-   - 实现 **Context Paging**：当某个 Agent 进程启动时，根据意图节点沿图谱/超边执行 k-hop 邻域检索与相关性排序，动态拼装受 Token 预算约束的上下文包。
-4. **`packages/mcp-bus`（工具总线与能力权限守卫）**
-   - 标准 MCP Client 管理器，负责发现、挂载与调用本地及远程 MCP Server。
-   - 内置 **Policy Guard**：在每次工具调用前检查声明式权限规则（如只读白名单、写入确认、高危命令拦截），拦截需人工审批的敏感动作。
-5. **`packages/gen-ui`（生成式 UI 协议与安全渲染器）**
-   - 定义一套声明式 JSON UI Schema（如 `ComparisonTable`、`ChecklistCard`、`DiffViewer`、`ChartCard`、`FormCard` 等），避免直接执行不安全的任意脚本。
-   - Agent 输出符合 Schema 的交互界面并呈现在任务中，用户操作写回任务或图谱状态。
-6. **`packages/snapshot`（时间旅行快照与回滚引擎）**
-   - 记录图谱状态变更与本地文件修改前的快照（Event Sourcing + 文件 Copy-on-Write / Git-like Diff）。
-   - 支持在时间轴上回看变更，并将图谱与受控本地文件恢复到已记录的检查点。
-
-### Week 1 本地数据路径
-
-- `apps/desktop` 通过同源 `/api` 与 `apps/daemon` 通信。开发模式由 Vite 代理到本地 Node 服务，生产模式由 Node 服务同时提供静态页面和 API。两种模式均使用回环地址。
-- 导入的文件副本和图谱状态保存在 `.knitos/workspace.sqlite`。`node:sqlite` 启用外键约束和 WAL。批量导入、移动和修改超边成员使用事务。一个节点可同时属于多个超边。
-- 当前搜索匹配标题、摘要和可识别的 UTF-8 正文。节点聚焦包括直接连线的邻居及其所属分组的成员，分组聚焦展示该超边和成员。全文索引和上下文分页在后续阶段接入。
-
-### Week 2 任务与执行
-
-- 任务长期保存目标、选中的文本摘录、检查点和审阅草稿。一次 Agent 尝试有独立 ID、状态、起止时间及供应商返回的使用量。SQLite 更新使用版本检查，任务列表与引用图共享同一份记录。
-- 内核按队列处理任务，保存来源准备、比较和证据校验后的进度。暂停和停止会中断活动尝试，迟到的返回结果不会覆盖任务。服务重启后，待执行与执行中的任务等待用户恢复。已保存的可审阅比较可在本地完成校验和展示。
-- 本地演示按标签提取字段。OpenAI 适配器使用固定的 Responses API 地址，发送目标、跟进、选中摘录和已保存修订。请求需针对当前任务版本授权，后续需要再次远程计算时单独授权。模型生成的每个值必须逐字匹配任务摘录中的引用行。
-- SSE 只发布变化的任务 ID，客户端再通过本机同源 API 读取最新记录。任一挂载视图都可恢复同一任务的状态。
-
-### 数据与权限边界
-
-- 工作区数据与快照默认保存在本地。Agent 向远程模型或 MCP 工具发送数据前，需要取得用户对接收方及数据范围的授权，并仅传输任务所需的内容。
-- 以任务为单位授权工具和文件访问。写入受控本地文件及调用其他敏感工具前，由权限守卫发起审批。
-- 默认仅记录诊断所需的运行元数据。凭据、模型上下文和文件正文应在写入日志或导出诊断信息前剔除。
-
----
-
-## 2. 核心数据模型（TypeScript 草案）
-
-```ts
-export type NodeKind =
-  | 'file'
-  | 'note'
-  | 'web'
-  | 'intent'
-  | 'agent_process'
-  | 'gen_ui'
-  | 'tool_result';
-
-export interface GraphNode {
-  id: string;
-  kind: NodeKind;
-  title: string;
-  summary?: string;
-  contentRef?: string;          // 本地路径、URL 或内容哈希
-  metadata: Record<string, unknown>;
-  position?: { x: number; y: number };
-  createdAt: number;
-  updatedAt: number;
-}
-
-export interface GraphEdge {
-  id: string;
-  sourceId: string;
-  targetId: string;
-  relation: 'spawned' | 'references' | 'produced' | 'depends_on' | 'forked_from';
-  weight?: number;
-}
-
-/**
- * 超边（Hyperedge）：把一次任务、项目或工作区上下文涉及的任意多个节点聚合成逻辑集合，
- * 取代传统的“文件夹”。同一个节点可以同时属于多条超边。
- */
-export interface Hyperedge {
-  id: string;
-  label: string;
-  nodeIds: string[];
-  color?: string;
-  createdAt: number;
-}
-
-export interface AgentProcess {
-  pid: string;
-  intentNodeId: string;
-  parentPid?: string;           // 支持 fork 语义
-  status: 'pending' | 'running' | 'waiting_approval' | 'paused' | 'completed' | 'failed';
-  model: string;
-  tokenBudget: number;
-  tokensUsed: number;
-  mountedNodeIds: string[];     // 当前换入虚拟上下文内存的节点
-  createdAt: number;
-}
+```mermaid
+flowchart LR
+  Desktop[React 任务列表与图谱资料库] --> Daemon[同源 API 与 SSE · 本机 Node Daemon]
+  Daemon --> Graph[Graph VFS]
+  Daemon --> Kernel[单槽 TaskKernel]
+  Graph --> SQLite[(本机 SQLite)]
+  Kernel --> SQLite
+  Kernel --> Demo[本地确定性比较]
+  Kernel --> Approval[逐次请求授权] --> OpenAI[OpenAI Responses API]
 ```
 
----
+- **界面与服务。** `apps/desktop` 使用 React、Vite、Tailwind CSS 和 React Flow。开发模式由 Vite 代理 `/api`，生产模式由 `apps/daemon` 同源提供页面和 API。服务只监听回环地址，并检查 API 的 Host、Origin 和变更请求标头。SSE 发布发生变化的任务 ID，客户端再读取本机记录。
+- **存储。** `packages/graph-vfs` 用 SQLite 保存文件副本、节点、有向边和超边。外键、WAL 和事务用于维护导入、移动和组成员变更。搜索匹配标题、摘要及可识别的 UTF-8 正文。节点聚焦显示直接邻居及其所属超边的成员。
+- **执行与恢复。** `packages/kernel` 保存目标、选中的摘录、检查点、草稿和审阅修订。执行尝试有独立的状态、时间和用量记录。单槽调度器按队列运行，支持暂停、恢复、停止与分叉。重启后未完成的尝试等待用户恢复，已持久化的模型结果可继续在本地校验。
+- **模型与证据。** 本地样例按标签提取字段。OpenAI 适配器指向固定的 Responses API，按任务版本展示接收方、模型、输出上限及完整待发送文本，授权后才发出请求。内核核对每个比较值与保存的引用行。当前关系视图基于任务、运行与选中来源的记录。
 
-## 3. 技术选型建议（v0.1 务实原则）
+数据结构以 [Graph VFS 类型](../packages/graph-vfs/src/types.ts) 和 [内核类型](../packages/kernel/src/types.ts) 为准。`packages/snapshot`、`packages/mcp-bus` 与 `packages/gen-ui` 目前保留设计说明。
 
-| 层级 | 选型 | 理由 |
+## 2. Track 0 浏览器模拟
+
+GitHub Pages 从 [`site/`](../site/) 提供静态 HTML、CSS、字体和原生 JavaScript。Playground 在浏览器内存里启动两个模拟 Goal，各自共享只读初始目录快照并保存自己的写入。指标和 Diff 可逐行追溯。因果事件引用其父事件，同一批事件同时生成因果链和关系图。
+
+指标口径修改记为 `human_delta`，沿依赖更新受影响的审阅行。模拟守卫为被策略锁定的 `.env` 拦截和 Ring 2 审批写入 `EffectReceipt`。合并以一次目录状态替换应用 Overlay 写入，回滚恢复上一次合并前的目录快照。刷新页面或点击 **Reset** 可清空现场。
+
+页面使用相对路径和同源静态资源。CSP 禁止连接、内联脚本、内联样式和表单出站。实验日志、脚本和收件人均为合成数据，全部操作在当前标签页内完成。
+
+## 3. 目标运行时的五层架构（规划）
+
+| 层 | 职责 | 首次落地 |
 | :--- | :--- | :--- |
-| **包管理与构建** | `pnpm` + `Turborepo`（按需） | 轻量、Monorepo 依赖管理清晰 |
-| **前端框架** | React 19 + TypeScript + Tailwind CSS | 生态最成熟，适合快速构建精致动效 |
-| **图谱画布** | `@xyflow/react` (React Flow) | 节点自定义极强，支持把 Generative UI 直接嵌进图节点 |
-| **本地存储** | Node.js `node:sqlite` | SQLite WAL 持久化，随 Node.js 提供，无需单独安装数据库或原生扩展 |
-| **模型与工具** | `@modelcontextprotocol/sdk` + 统一 LLM 适配层 | 原生对接 MCP 生态，不绑定单一模型厂商 |
-| **桌面端封装（后期）** | Electron 或 Tauri | v0.1 先做好 Web + 本地 Node Daemon，v0.2 再打包桌面 App |
+| **L4 · 人机双平面外壳** | Goal Inbox、命令栏、审阅与溯源面板，以及进入同一 Goal Overlay 的终端、编辑器和浏览器。 | Stage 1 用户态，Stage 3 接入 Wayland 会话。 |
+| **L3 · Goal Kernel** | TypeScript 控制面负责并发调度、持久检查点、活成果和模型路由。 | Stage 1，延续 Node.js 与 SQLite。 |
+| **L2 · 溯源、权限与副作用** | 从执行记录投影因果图，以统一的能力总线连接内置工具与 MCP，检查三环策略并记录副作用回执。 | Stage 1。 |
+| **L1 · 推测执行与存储** | `WorkspaceIsolationDriver` 管理读写视图与合并，目录监听和 SQLite FTS5 建立索引，`EgressGuard` 检查出境。 | Stage 1 可移植驱动，Stage 2 对接 Rust `knitos-sandbox`。 |
+| **L0 · 不可变 Linux 基底** | 提供只读系统根、原子更新和启动回滚。 | Stage 3。 |
+
+目标控制面使用六类对象。`Realm` 保存授权目录与策略，`Goal` 保存任务与检查点，`Overlay` 保存独立写入及合并基准，`Artifact` 保存结构化成果及人工修订，`ProvenanceEvent` 保存来源和因果边，`EffectReceipt` 保存副作用的目的地、决策及可用的回滚引用。
+
+## 4. 规划中的执行与权限路径
+
+1. 用户授权 `Realm` 及策略。索引器遵循忽略规则和禁读路径，隔离驱动为每个 `Goal` 创建独立的 `Overlay`。操作读取受约束的路径，并记录来源版本和行号。
+2. 调度器在 Realm 的策略内执行。**Ring 0** 在本机运行，包含受限的本地工具和 Ollama。**Ring 1** 按策略审查模型请求，由本地出口网关拦截敏感数据，越界出境和主目录合并需要人工决定。**Ring 2** 等待对具体外部写入或其他不可逆操作的批准。
+3. 内核写入因果事件并生成 `Artifact`。审阅者的 `human_delta` 进入账本，后续运行只沿依赖更新受影响结果。主目录有冲突时保留现有内容供审阅，合并成功后可借助事先保存的快照恢复。
+4. Stage 2 将隔离执行接到 Linux 的 OverlayFS 或 Btrfs、Namespaces、Landlock 和 seccomp。强制出口代理承接出境策略。Stage 3 将运行时装入可启动的不可变镜像，由 Wayland Goal 会话提供桌面入口。
