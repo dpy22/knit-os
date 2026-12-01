@@ -1,0 +1,23 @@
+{
+  "name": "knit-os",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The Graph-Native AI Operating System — knit files, agents, MCP tools, and generative UI into a living workspace graph.",
+  "license": "MIT",
+  "packageManager": "pnpm@9.15.0",
+  "scripts": {
+    "dev": "pnpm -r --parallel dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
+  },
+  "keywords": [
+    "ai-os",
+    "ai-native-os",
+    "agent-os",
+    "knowledge-graph",
+    "hypergraph",
+    "generative-ui",
+    "mcp"
+  ]
+}
