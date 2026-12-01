@@ -6,6 +6,8 @@ KnitOS is a concept operating system for human–AI collaboration. Its user-spac
 
 **Project status.** This repository contains the architecture, roadmap, and workspace skeleton. The first runnable prototype is planned as a web application in v0.1.
 
+[Explore the project website](https://dpy22.github.io/knit-os/).
+
 - **Graph VFS (No More Folders)**: Files, notes, web pages, code snippets, and agent outputs live as nodes in a semantic graph—grouped dynamically by **hyperedges** (task contexts) instead of rigid directory trees.
 - **Intent-as-Process**: Every user goal spawns a visible, controllable Agent process (`spawn`, `pause`, `fork`, `kill`) with explicit token budgets and status observability.
 - **Generative UI on Demand**: Instead of switching between 10 static apps, KnitOS synthesizes lightweight, interactive UI cards directly on your canvas for the task at hand.
