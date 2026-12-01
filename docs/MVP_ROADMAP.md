@@ -3,9 +3,9 @@
 目标：在 4 周内交付一个**可运行、视觉震撼、内置零门槛 Demo 模式、且能真实接通大模型与本地文件的 v0.1 版本**，用于发布首个 GitHub Release 与社区传播。
 
 ## Week 1：骨架与图谱画布（Graph Canvas + Graph VFS）
-- [ ] 初始化 `apps/desktop`（Vite + React + Tailwind + React Flow）与本地 Node 后端服务。
-- [ ] 在 `packages/graph-vfs` 中实现 SQLite 持久化层（`GraphNode`、`GraphEdge`、`Hyperedge` 的增删改查）。
-- [ ] 实现基础图谱桌面交互：拖拽文件/Markdown 到画布自动建节点、手动/自动创建超边分组、搜索与聚焦子图。
+- [x] 初始化 `apps/desktop`（Vite + React + Tailwind + React Flow）与本地 Node 后端服务。
+- [x] 在 `packages/graph-vfs` 中实现 SQLite 持久化层（`GraphNode`、`GraphEdge`、`Hyperedge` 的增删改查）。
+- [x] 实现基础图谱桌面交互：拖拽文件/Markdown 到画布自动建节点、手动/自动创建超边分组、搜索与聚焦子图。
 - **里程碑验收**：打开浏览器即可把本地文档变成可交互的图谱节点和超边工作区。
 
 ## Week 2：意图命令栏与进程化内核（Intent Bar + Agent Kernel）

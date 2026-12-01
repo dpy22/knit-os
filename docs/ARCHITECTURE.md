@@ -24,6 +24,12 @@ KnitOS 采用 **TypeScript Monorepo（pnpm workspaces）** 架构，优先以 We
    - 记录图谱状态变更与本地文件修改前的快照（Event Sourcing + 文件 Copy-on-Write / Git-like Diff）。
    - 支持在时间轴上回看变更，并将图谱与受控本地文件恢复到已记录的检查点。
 
+### Week 1 本地数据路径
+
+- `apps/desktop` 通过同源 `/api` 与 `apps/daemon` 通信。开发模式由 Vite 代理到本地 Node 服务，生产模式由 Node 服务同时提供静态页面和 API。两种模式均使用回环地址。
+- 导入的文件副本和图谱状态保存在 `.knitos/workspace.sqlite`。`node:sqlite` 启用外键约束和 WAL。批量导入、移动和修改超边成员使用事务。一个节点可同时属于多个超边。
+- 当前搜索匹配标题、摘要和可识别的 UTF-8 正文。节点聚焦包括直接连线的邻居及其所属分组的成员，分组聚焦展示该超边和成员。全文索引和上下文分页在后续阶段接入。
+
 ### 数据与权限边界
 
 - 工作区数据与快照默认保存在本地。Agent 向远程模型或 MCP 工具发送数据前，需要取得用户对接收方及数据范围的授权，并仅传输任务所需的内容。
@@ -98,6 +104,6 @@ export interface AgentProcess {
 | **包管理与构建** | `pnpm` + `Turborepo`（按需） | 轻量、Monorepo 依赖管理清晰 |
 | **前端框架** | React 19 + TypeScript + Tailwind CSS | 生态最成熟，适合快速构建精致动效 |
 | **图谱画布** | `@xyflow/react` (React Flow) | 节点自定义极强，支持把 Generative UI 直接嵌进图节点 |
-| **本地存储** | `better-sqlite3` / `sql.js` | 单文件持久化，零安装外部数据库，开箱即用 |
+| **本地存储** | Node.js `node:sqlite` | SQLite WAL 持久化，随 Node.js 提供，无需单独安装数据库或原生扩展 |
 | **模型与工具** | `@modelcontextprotocol/sdk` + 统一 LLM 适配层 | 原生对接 MCP 生态，不绑定单一模型厂商 |
 | **桌面端封装（后期）** | Electron 或 Tauri | v0.1 先做好 Web + 本地 Node Daemon，v0.2 再打包桌面 App |

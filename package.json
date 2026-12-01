@@ -5,11 +5,17 @@
   "description": "The Graph-Native AI Operating System — knit files, agents, MCP tools, and generative UI into a living workspace graph.",
   "license": "MIT",
   "packageManager": "pnpm@9.15.0",
+  "engines": { "node": ">=22.18.0" },
   "scripts": {
     "dev": "pnpm -r --parallel dev",
-    "build": "pnpm -r build",
+    "build": "pnpm typecheck && pnpm --filter @knit-os/desktop build",
+    "start": "pnpm --filter @knit-os/daemon start",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "typescript": "6.0.3"
   },
   "keywords": [
     "ai-os",

@@ -1,0 +1,19 @@
+{
+  "name": "@knit-os/daemon",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node src/main.ts --development",
+    "start": "node src/main.ts",
+    "test": "node --test test/server.test.ts",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@fastify/multipart": "10.1.9",
+    "@fastify/static": "11.0.0",
+    "@knit-os/graph-vfs": "workspace:*",
+    "fastify": "5.12.8",
+    "zod": "4.6.7"
+  }
+}

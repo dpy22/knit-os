@@ -4,9 +4,26 @@
 
 KnitOS is a concept operating system for human–AI collaboration. Its user-space design brings together a graph workspace, agent process management, task context, tool permissions, and recoverable state. The graph canvas is the main interface to these system functions.
 
-**Project status.** This repository contains the architecture, roadmap, and workspace skeleton. The first runnable prototype is planned as a web application in v0.1.
+**Project status.** The local graph workspace is available. It imports files and Markdown, stores nodes and their relationships in SQLite, and supports grouping, search, and focused views. The v0.1 roadmap adds the agent runtime and built-in demo.
 
 [Explore the project website](https://dpy22.github.io/knit-os/).
+
+## Run the local workspace
+
+Use Node.js 22.18 or newer and the pnpm version in `package.json`.
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open [the development workspace](http://127.0.0.1:5173/). Drop local files onto the canvas or use **Import files**. Markdown files appear as notes with a plain-text preview. Files imported together form a group. Select at least two nodes with their checkboxes to create another group, or link two nodes to create a directed relationship. Search a filename or imported UTF-8 text to focus its neighborhood. Select a group to focus its members.
+
+The daemon stores workspace data and file copies in `.knitos/workspace.sqlite` by default. Set `KNITOS_DB_PATH` to use a different local database. The browser and daemon communicate over loopback and the workspace searches its local database.
+
+Run `pnpm test` for the graph, API, and view tests. To run the production build locally, use `pnpm build` and `pnpm start`, then open [the local workspace](http://127.0.0.1:4317/).
+
+## System design
 
 - **Graph VFS (No More Folders)**: Files, notes, web pages, code snippets, and agent outputs live as nodes in a semantic graph—grouped dynamically by **hyperedges** (task contexts) instead of rigid directory trees.
 - **Intent-as-Process**: Every user goal spawns a visible, controllable Agent process (`spawn`, `pause`, `fork`, `kill`) with explicit token budgets and status observability.
@@ -30,8 +47,10 @@ KnitOS is a concept operating system for human–AI collaboration. Its user-spac
 
 ```mermaid
 flowchart TB
-  UI[Graph Canvas & Generative UI Shell<br/>apps/desktop] --> Kernel[Agent Kernel & Scheduler<br/>packages/kernel]
-  Kernel <--> VFS[Graph & Hypergraph VFS<br/>packages/graph-vfs]
+  UI[Graph Canvas & Generative UI Shell<br/>apps/desktop] --> Daemon[Local Node service<br/>apps/daemon]
+  Daemon --> VFS[Graph & Hypergraph VFS<br/>packages/graph-vfs]
+  Daemon -.-> Kernel[Agent Kernel & Scheduler<br/>packages/kernel]
+  Kernel <--> VFS
   Kernel --> GenUI[Generative UI Protocol<br/>packages/gen-ui]
   Kernel --> Bus[MCP Tool Bus & Policy Guard<br/>packages/mcp-bus]
   Bus --> Snap[Time-Travel Snapshot Engine<br/>packages/snapshot]
@@ -43,10 +62,11 @@ flowchart TB
 ```text
 knit-os/
 ├── apps/
-│   └── desktop/          # Web / Electron infinite graph canvas & Generative UI shell
+│   ├── desktop/          # Browser graph canvas and workspace controls
+│   └── daemon/           # Loopback Node service for the graph and local files
 ├── packages/
 │   ├── kernel/           # Intent parser, Agent process scheduler, lifecycle manager
-│   ├── graph-vfs/        # Semantic Graph & Hypergraph virtual file system + memory paging
+│   ├── graph-vfs/        # SQLite graph, hyperedges, and local file storage
 │   ├── mcp-bus/          # MCP tool router + capability-based permission guard
 │   ├── gen-ui/           # Declarative Generative UI schema & sandboxed renderer
 │   └── snapshot/         # Action logging, state checkpoints, and one-click rollback
@@ -64,9 +84,9 @@ The design keeps workspace data and snapshots local by default. Calls to remote 
 
 - [x] **Phase 0 — Concept & Architecture**: Define OS primitives, graph/hypergraph data model, and monorepo skeleton.
 - [ ] **Phase 1 — v0.1 MVP (Interactive Concept OS)**:
-  - Infinite graph canvas with node/hyperedge visualization
+  - [x] Local graph canvas with file import, node relationships, hyperedges, and search
   - Intent command bar spawning mock + real LLM agent processes
-  - Basic Graph VFS backed by local SQLite
+  - [x] Basic Graph VFS backed by local SQLite
   - Generative UI card rendering for 2–3 end-to-end demo workflows
   - Zero-API-key **Demo Mode** so anyone can try KnitOS in 30 seconds
 - [ ] **Phase 2 — v0.2 Real Tools & Safety**: Full MCP server integration, capability permission prompts, and action rollback.
