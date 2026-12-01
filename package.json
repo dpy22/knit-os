@@ -2,7 +2,7 @@
   "name": "knit-os",
   "version": "0.1.0",
   "private": true,
-  "description": "The Graph-Native AI Operating System — knit files, agents, MCP tools, and generative UI into a living workspace graph.",
+  "description": "A user-space concept OS for resumable, reviewable human–AI work.",
   "license": "MIT",
   "packageManager": "pnpm@9.15.0",
   "engines": { "node": ">=22.18.0" },

@@ -13,6 +13,7 @@
     "@fastify/multipart": "10.1.9",
     "@fastify/static": "11.0.0",
     "@knit-os/graph-vfs": "workspace:*",
+    "@knit-os/kernel": "workspace:*",
     "fastify": "5.12.8",
     "zod": "4.6.7"
   }

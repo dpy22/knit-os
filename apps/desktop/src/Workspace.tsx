@@ -7,6 +7,7 @@ import type { Entity, FitRequest } from './Canvas.tsx';
 import { focusedGraph, graphPositions } from './graph-view.ts';
 import type { FocusTarget } from './graph-view.ts';
 import { Inspector } from './Inspector.tsx';
+import { Navigation } from './navigation.tsx';
 
 type Notice = { type: 'info' | 'error'; text: string };
 type SearchResult = { term: string; nodes: GraphNode[]; error?: string };
@@ -26,7 +27,7 @@ function pickerPosition(graph: GraphSnapshot): Point {
   return { x: Math.min(...positions.map(point => point.x)), y: Math.max(...positions.map(point => point.y)) + 160 };
 }
 
-export function Workspace() {
+export function Workspace({ compare }: { compare: (ids: string[]) => void }) {
   const [graph, setGraph] = useState<GraphSnapshot | null>(null);
   const [retry, setRetry] = useState(0);
   const [notice, setNotice] = useState<Notice | null>(null);
@@ -176,6 +177,7 @@ export function Workspace() {
     <div className="workspace-shell">
       <header className="app-header">
         <div className="wordmark"><span className="wordmark-glyph" aria-hidden="true" />KnitOS</div>
+        <Navigation library />
         <div className="app-header-actions">
           <span className={`local-indicator${graph ? ' local-indicator-ready' : ''}`}>
             {graph ? 'On this device' : notice?.type === 'error' ? 'Service unavailable' : 'Connecting locally'}
@@ -272,6 +274,7 @@ export function Workspace() {
                     </form>
                   )}
                   {selected.size === 2 && <button className="text-action" disabled={busy} onClick={() => { const [from, to] = selected; connect(from, to, true); }}>Link selected nodes in selection order</button>}
+                  <button className="text-action compare-selected" onClick={() => compare([...selected])}>Compare selected files</button>
                 </div>
               )}
             </section>

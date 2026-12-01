@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { get as httpGet } from 'node:http';
 import { test } from 'node:test';
 import { GraphStore } from '@knit-os/graph-vfs';
+import { TaskKernel } from '@knit-os/kernel';
 import { importLimits } from '@knit-os/graph-vfs/types';
 import type { GraphNode, GraphSnapshot, Hyperedge, ImportResult } from '@knit-os/graph-vfs/types';
+import type { Task } from '@knit-os/kernel/types';
 import { createServer } from '../src/server.ts';
 
 const loopback = '127.0.0.1:4317';
@@ -89,4 +92,65 @@ test('oversized and incomplete uploads leave the graph empty', async t => {
   const malformed = await app.inject({ method: 'POST', url: '/api/import', headers: { ...write, 'content-type': 'multipart/form-data; boundary=unfinished' }, payload: '--unfinished\r\n' });
   assert.equal(malformed.statusCode, 400);
   assert.deepEqual((await app.inject({ url: '/api/graph', headers: local })).json(), { nodes: [], edges: [], hyperedges: [] });
+});
+
+test('task routes snapshot only the selected text, with the same origin and write boundaries', async t => {
+  const graph = new GraphStore(':memory:');
+  const kernel = new TaskKernel({ path: ':memory:', stepDelay: 0 });
+  kernel.start();
+  const app = createServer(graph, { kernel });
+  t.after(() => app.close());
+  const encoder = new TextEncoder();
+  const documents = graph.importFiles([
+    { name: 'Example.md', mediaType: 'text/markdown', bytes: encoder.encode('Count: 17') },
+    { name: 'Other.md', mediaType: 'text/markdown', bytes: encoder.encode('Unselected sample text') },
+    { name: 'Binary.bin', mediaType: 'application/octet-stream', bytes: Uint8Array.from([0, 255]) },
+  ], { x: 0, y: 0 });
+  const input = { goal: 'Compare count', provider: 'demo', sourceIds: [documents.nodeIds[0]] };
+  assert.equal((await app.inject({ method: 'POST', url: '/api/tasks', headers: local, payload: input })).statusCode, 403);
+  const created = await app.inject({ method: 'POST', url: '/api/tasks', headers: write, payload: input });
+  assert.equal(created.statusCode, 201, created.body);
+  const task = created.json<Task>();
+  assert.equal(task.sourceCount, 1);
+  assert.deepEqual(task.sources[0].lines, ['Count: 17']);
+  assert.doesNotMatch(created.body, /Unselected sample text|Other\.md/u);
+  graph.deleteNode(documents.nodeIds[0]);
+  const saved = await app.inject({ url: `/api/tasks/${task.id}`, headers: local });
+  assert.deepEqual(saved.json<Task>().sources, task.sources);
+  const list = await app.inject({ url: '/api/tasks', headers: local });
+  assert.doesNotMatch(list.body, /Count: 17|Example\.md/u);
+  const denied = await app.inject({ url: `/api/tasks/${task.id}`, headers: { ...local, origin: 'https://untrusted.invalid' } });
+  assert.equal(denied.statusCode, 403);
+  const badSource = await app.inject({ method: 'POST', url: '/api/tasks', headers: write, payload: { ...input, sourceIds: [documents.nodeIds[2]] } });
+  assert.equal(badSource.statusCode, 400);
+});
+
+test('the task SSE stream sends change IDs and closes with the daemon', async t => {
+  const kernel = new TaskKernel({ path: ':memory:', stepDelay: 25 });
+  const app = createServer(new GraphStore(':memory:'), { kernel });
+  t.after(() => app.close());
+  const address = await app.listen({ host: '127.0.0.1', port: 0 });
+  const stream = await new Promise<import('node:http').IncomingMessage>((resolve, reject) => {
+    httpGet(`${address}/api/tasks/events`, { headers: local }, resolve).once('error', reject);
+  });
+  assert.equal(stream.statusCode, 200);
+  assert.match(String(stream.headers['content-type']), /^text\/event-stream/u);
+  assert.equal(stream.headers['cross-origin-resource-policy'], 'same-origin');
+  const observed = new Promise<string>((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Missing SSE event.')), 1500);
+    let body = '';
+    stream.on('data', chunk => {
+      body += String(chunk);
+      if (body.includes('event: change\ndata: ')) { clearTimeout(timeout); resolve(body); }
+    });
+  });
+  const created = await app.inject({ method: 'POST', url: '/api/tasks/sample', headers: write, payload: {} });
+  assert.equal(created.statusCode, 201);
+  const task = created.json<Task>();
+  const first = await observed;
+  assert.match(first, new RegExp(task.id, 'u'));
+  assert.doesNotMatch(first, /Baseline|Sample size|0\.81/u);
+  const ended = new Promise<void>(resolve => { stream.once('end', resolve); });
+  await app.close();
+  await ended;
 });

@@ -3,11 +3,11 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="KnitOS is a graph-native concept operating system for human–AI collaboration. Explore its architecture, privacy model, and v0.1 roadmap.">
+    <meta name="description" content="KnitOS is a user-space concept operating system for delegating, reviewing, and resuming AI work.">
     <meta name="referrer" content="no-referrer">
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
     <meta name="theme-color" content="#f6f2e9">
-    <title>KnitOS — A graph-native operating system</title>
+    <title>KnitOS — A user-space AI operating system</title>
     <link rel="icon" href="./assets/favicon.png" type="image/png">
     <link rel="stylesheet" href="./styles.css">
   </head>
@@ -30,16 +30,16 @@
     <main id="main-content" tabindex="-1">
       <section class="container hero" aria-labelledby="intro-title">
         <div class="hero-copy">
-          <h1 id="intro-title">A graph-native operating system<span>.</span></h1>
-          <p class="hero-description">KnitOS is a user-space concept for human–AI collaboration. Its graph canvas brings task context, agent processes, tool permissions, and recoverable state into one interface.</p>
+          <h1 id="intro-title">A user-space AI operating system<span>.</span></h1>
+          <p class="hero-description">Give KnitOS a goal and selected sources. Review cited evidence, correct the draft, or return to a saved checkpoint and continue.</p>
           <a class="primary-link" href="#architecture">Explore the architecture</a>
         </div>
 
         <figure class="system-figure">
           <figcaption>Planned system architecture</figcaption>
-          <p class="visually-hidden">The graph canvas sends user intent to the agent kernel. The kernel reads and updates the graph file system, generates interactive interfaces, and calls tools through the MCP bus. The bus records changes in the snapshot engine.</p>
+          <p class="visually-hidden">The task workspace sends user goals to the agent kernel. The kernel manages execution and source context. The planned architecture also includes generated interfaces, MCP tools, and snapshots.</p>
           <div class="system-map" aria-hidden="true">
-            <div class="node canvas">Graph canvas</div>
+            <div class="node canvas">Task workspace</div>
             <div class="wire vertical canvas-wire"></div>
             <div class="node graph">Graph VFS</div>
             <div class="wire two-way graph-wire"></div>
@@ -57,25 +57,25 @@
       <section id="architecture" class="container split-section" aria-labelledby="architecture-title">
         <div class="section-intro">
           <h2 id="architecture-title">System primitives</h2>
-          <p>A goal becomes an agent process. The graph connects that process to the materials it uses and the results it produces.</p>
+          <p>A task keeps its goal, selected sources, and draft. Pause the work and resume from a saved checkpoint, with separate records for each agent attempt.</p>
           <a class="text-link" href="https://github.com/dpy22/knit-os/blob/main/docs/ARCHITECTURE.md">Technical architecture <span lang="zh">（中文）</span></a>
         </div>
         <dl class="primitive-list">
           <div>
             <dt>Graph workspace</dt>
-            <dd>Link files, notes, and results by task. The graph supplies relevant context to agents within a token budget.</dd>
+            <dd>Open a relationship view when you need to trace the sources and relationships behind a task.</dd>
           </div>
           <div>
             <dt>Agent processes</dt>
-            <dd>See an agent’s progress and token use. Pause, resume, fork, or stop work from the canvas.</dd>
+            <dd>See progress and token usage. Pause, resume, fork, or stop work from the task.</dd>
           </div>
           <div>
             <dt>Generative interfaces</dt>
-            <dd>Show a comparison table, checklist, or editor where the task is happening.</dd>
+            <dd>The roadmap adds task-specific comparison tables, checklists, and editors.</dd>
           </div>
           <div>
             <dt>Tools and snapshots</dt>
-            <dd>Connect tools through MCP, review sensitive actions, and restore recorded changes to the graph or managed local files.</dd>
+            <dd>Planned work connects MCP tools, adds review for sensitive actions, and restores recorded changes to the workspace.</dd>
           </div>
         </dl>
       </section>
@@ -84,11 +84,11 @@
         <section id="privacy" class="container split-section" aria-labelledby="privacy-title">
           <div class="section-intro">
             <h2 id="privacy-title">Privacy and permissions</h2>
-            <p>Workspace data and snapshots stay on the device by default in the proposed architecture.</p>
+            <p>Workspace data stays on the device by default.</p>
           </div>
           <ul class="privacy-rules">
-            <li><strong>Remote data access</strong> requires approval of the model or tool and the data it may receive.</li>
-            <li><strong>Tool access</strong> is scoped to the task. Writes to managed local files require approval.</li>
+            <li><strong>OpenAI requests</strong> require approval of the model and the exact text it will receive.</li>
+            <li><strong>Planned tool access</strong> is scoped to the task and requires approval to write managed files.</li>
             <li><strong>Public demos</strong> use synthetic data.</li>
           </ul>
         </section>
@@ -99,7 +99,7 @@
           <h2 id="roadmap-title">What’s planned for v0.1</h2>
         </div>
         <div>
-          <p>The local graph workspace now supports file import, groups, search, and focused subgraphs. The v0.1 roadmap adds agent controls and a demo that runs without an API key.</p>
+          <p>The current workspace supports local file comparisons, evidence review, and resumable tasks. The sample runs locally without an API key. The v0.1 roadmap expands the tools and interfaces available to tasks.</p>
           <a class="text-link" href="https://github.com/dpy22/knit-os/blob/main/docs/MVP_ROADMAP.md">v0.1 implementation plan <span lang="zh">（中文）</span></a>
         </div>
       </section>

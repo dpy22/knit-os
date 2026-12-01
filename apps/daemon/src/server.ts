@@ -5,17 +5,20 @@ import staticFiles from '@fastify/static';
 import { GraphError, GraphStore } from '@knit-os/graph-vfs';
 import { importLimits } from '@knit-os/graph-vfs/types';
 import type { ImportFile, Point } from '@knit-os/graph-vfs/types';
+import { TaskError, type TaskKernel } from '@knit-os/kernel';
 import { ZodError } from 'zod';
 import * as input from './inputs.ts';
+import { registerTasks } from './tasks.ts';
 
 export const host = '127.0.0.1';
 export const port = 4317;
 const maxUploadRequest = importLimits.batchBytes + 256 * 1024;
-const statusByCode = { invalid: 400, not_found: 404, conflict: 409, too_large: 413 } as const;
+const statusByCode = { invalid: 400, not_found: 404, conflict: 409, too_large: 413, unavailable: 503 } as const;
 
 interface ServerOptions {
   development?: boolean;
   staticRoot?: string;
+  kernel?: TaskKernel;
 }
 
 function fail(reply: FastifyReply, status: number, message: string) {
@@ -85,7 +88,7 @@ export function createServer(store: GraphStore, options: ServerOptions = {}) {
 
   app.addHook('onClose', async () => store.close());
   app.setErrorHandler((error, _request, reply) => {
-    if (error instanceof GraphError) return fail(reply, statusByCode[error.code], error.message);
+    if (error instanceof GraphError || error instanceof TaskError) return fail(reply, statusByCode[error.code], error.message);
     if (error instanceof ZodError) return fail(reply, 400, 'One or more workspace fields are invalid.');
     const status = (error as { statusCode?: number }).statusCode ?? 500;
     if (status === 413) return fail(reply, 413, 'The request exceeds the upload or data limit.');
@@ -144,6 +147,7 @@ export function createServer(store: GraphStore, options: ServerOptions = {}) {
     return reply.code(204).send();
   });
 
+  if (options.kernel) registerTasks(app, store, options.kernel);
   if (options.staticRoot) app.register(staticFiles, { root: options.staticRoot, dotfiles: 'deny' });
   return app;
 }

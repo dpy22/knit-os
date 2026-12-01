@@ -21,6 +21,7 @@ export default defineConfig({
         resolve(root, 'apps/desktop'),
         resolve(root, 'node_modules'),
         resolve(root, 'packages/graph-vfs/src/types.ts'),
+        resolve(root, 'packages/kernel/src/types.ts'),
         resolve(root, 'site/assets/favicon.png'),
         resolve(root, 'site/assets/space-grotesk-latin.woff2'),
       ],

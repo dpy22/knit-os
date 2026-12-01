@@ -2,6 +2,8 @@ import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GraphStore } from '@knit-os/graph-vfs';
+import { TaskKernel } from '@knit-os/kernel';
+import { openAiProvider } from '@knit-os/kernel/providers';
 import { createServer, host, port } from './server.ts';
 
 async function main() {
@@ -17,7 +19,18 @@ async function main() {
   const database = resolve(root, process.env.KNITOS_DB_PATH || '.knitos/workspace.sqlite');
   mkdirSync(dirname(database), { recursive: true, mode: 0o700 });
   closeSync(openSync(database, 'a', 0o600));
-  const app = createServer(new GraphStore(database), { development, staticRoot });
+  const apiKey = process.env.KNITOS_OPENAI_API_KEY?.trim();
+  const model = process.env.KNITOS_OPENAI_MODEL?.trim() || 'gpt-5-mini';
+  const remote = apiKey ? openAiProvider(apiKey, model) : undefined;
+  const graph = new GraphStore(database);
+  let kernel: TaskKernel;
+  try {
+    kernel = new TaskKernel({ path: database, remote });
+  } catch (error) {
+    graph.close();
+    throw error;
+  }
+  const app = createServer(graph, { development, staticRoot, kernel });
   try {
     const address = await app.listen({ host, port });
     console.log(development ? `KnitOS local API listening at ${address}` : `KnitOS workspace available at ${address}`);
